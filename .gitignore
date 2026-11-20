@@ -1,0 +1,20 @@
+# Compiled files
+*.o
+*.obj
+*.exe
+*.out
+*.app
+a.out
+
+# Build folders
+build/
+cmake-build-*/
+
+# Editor / OS junk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
