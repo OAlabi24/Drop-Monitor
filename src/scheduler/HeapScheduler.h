@@ -12,6 +12,12 @@ public:
     bool popDue(uint64_t nowMs, CheckEvent& out) override;
     size_t size() const override { return heap_.size(); }
 
+    size_t memoryBytes() const {
+        return heap_.capacity() * sizeof(CheckEvent)
+             + pos_.size() * (sizeof(uint64_t) + sizeof(size_t) + 2 * sizeof(void*))
+             + pos_.bucket_count() * sizeof(void*);
+    }
+
 private:
     std::vector<CheckEvent> heap_;
     std::unordered_map<uint64_t, size_t> pos_;   // itemId -> index in heap_

@@ -1,25 +1,49 @@
-"""Turn benchmark CSVs into the graphs for the demo.
-Usage (from repo root):  python plots/plot_results.py
+"""Turn the benchmark CSVs into the graphs for the demo.
+
+Usage (from the repo root, after running both benchmarks):
+    python plots/plot_results.py
 Needs: pip install pandas matplotlib
 """
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# Runtime vs N (log-log), one line per scheduler
-df = pd.read_csv("benchmarks/results/scheduler.csv")
-avg = df.groupby(["impl", "N"])["ms"].mean().reset_index()
-for impl, g in avg.groupby("impl"):
-    plt.plot(g["N"], g["ms"], marker="o", label=impl)
-plt.xscale("log"); plt.yscale("log")
-plt.xlabel("Items watched (N)"); plt.ylabel("Time (ms)")
-plt.title("Scheduler runtime vs N"); plt.legend(); plt.grid(True, which="both", alpha=0.3)
-plt.savefig("plots/scheduler_runtime.png", dpi=150); plt.clf()
+NAMES = {"rr": "Round-robin array", "heap": "Binary heap", "wheel": "Timing wheel"}
 
-# Bloom filter: measured vs expected false-positive rate
-b = pd.read_csv("benchmarks/results/bloom.csv")
-plt.plot(b["bloom_bytes"] / 1024, b["measured_fp"], marker="o", label="measured")
-plt.plot(b["bloom_bytes"] / 1024, b["expected_fp"], linestyle="--", label="formula")
-plt.xlabel("Bloom filter size (KB)"); plt.ylabel("False-positive rate")
-plt.title("Bloom filter: FP rate vs memory"); plt.legend(); plt.grid(True, alpha=0.3)
-plt.savefig("plots/bloom_fp.png", dpi=150)
-print("saved plots/scheduler_runtime.png and plots/bloom_fp.png")
+# 1) Time per event vs N (log x). The wheel should stay flat; the heap climbs like log N;
+#    round-robin climbs like N.
+df = pd.read_csv("benchmarks/results/scheduler.csv")
+avg = df.groupby(["impl", "N"])["ns_per_event"].mean().reset_index()
+plt.figure(figsize=(7, 4.5))
+for impl in ["rr", "heap", "wheel"]:
+    g = avg[avg["impl"] == impl]
+    if len(g):
+        plt.plot(g["N"], g["ns_per_event"], marker="o", label=NAMES[impl])
+plt.xscale("log"); plt.yscale("log")
+plt.xlabel("Items watched (N)"); plt.ylabel("Time per check event (ns, log scale)")
+plt.title("Scheduler cost as N grows"); plt.legend(); plt.grid(True, which="both", alpha=0.3)
+plt.tight_layout(); plt.savefig("plots/scheduler_runtime.png", dpi=150); plt.close()
+
+# 2) Memory per item for heap vs wheel
+mem = df.groupby(["impl", "N"])["bytes"].mean().reset_index()
+plt.figure(figsize=(7, 4.5))
+for impl in ["heap", "wheel"]:
+    g = mem[mem["impl"] == impl]
+    plt.plot(g["N"], g["bytes"] / g["N"], marker="o", label=NAMES[impl])
+plt.xscale("log"); plt.xlabel("Items watched (N)"); plt.ylabel("Bytes per item")
+plt.title("Scheduler memory per item"); plt.legend(); plt.grid(True, alpha=0.3)
+plt.tight_layout(); plt.savefig("plots/scheduler_memory.png", dpi=150); plt.close()
+
+# 3) Bloom filter: measured vs formula false-positive rate as memory grows, hash set for scale
+b = pd.read_csv("benchmarks/results/bloom.csv").sort_values("bloom_bytes")
+fig, ax = plt.subplots(figsize=(7, 4.5))
+ax.plot(b["bloom_bytes"] / 1024, b["measured_fp"], marker="o", label="Bloom filter (measured)")
+ax.plot(b["bloom_bytes"] / 1024, b["expected_fp"], linestyle="--", label="Formula (1 - e^(-kn/m))^k")
+ax.axvline(b["hashset_bytes"].iloc[0] / 1024, color="gray", linestyle=":",
+           label="Hash set memory (0% false positives)")
+ax.set_xscale("log"); ax.set_yscale("log")
+ax.set_xlabel("Memory (KB, log scale)"); ax.set_ylabel("False-positive rate (log scale)")
+ax.set_title("Bloom filter: false positives vs memory (n = 100,000)")
+ax.legend(); ax.grid(True, which="both", alpha=0.3)
+plt.tight_layout(); plt.savefig("plots/bloom_fp.png", dpi=150); plt.close()
+
+print("saved plots/scheduler_runtime.png, plots/scheduler_memory.png, plots/bloom_fp.png")

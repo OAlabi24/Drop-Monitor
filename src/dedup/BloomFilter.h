@@ -17,6 +17,8 @@ public:
     size_t memoryBytes() const override;
 
     double expectedFalsePositiveRate(size_t itemsInserted) const;
+    size_t numBits() const { return m_; }
+    size_t numHashes() const { return k_; }
 
 private:
     std::vector<uint64_t> bits_;
